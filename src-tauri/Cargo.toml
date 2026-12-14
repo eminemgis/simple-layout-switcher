@@ -1,6 +1,6 @@
 [package]
 name = "lang-switcher"
-version = "0.2.0"
+version = "0.2.1"
 description = "Manual layout converter for selected text and last word"
 authors = ["emine"]
 edition = "2021"

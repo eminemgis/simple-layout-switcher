@@ -2020,7 +2020,7 @@ dependencies = [
 
 [[package]]
 name = "lang-switcher"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "arboard",
  "dirs 6.0.0",

@@ -1,4 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { confirm } from "@tauri-apps/plugin-dialog";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check, type Update } from "@tauri-apps/plugin-updater";
 
 type AppSettings = {
   hotkeyWord: string;
@@ -23,7 +28,117 @@ const el = {
   previewIn: () => document.querySelector<HTMLInputElement>("#preview-input")!,
   previewOut: () => document.querySelector<HTMLElement>("#preview-out")!,
   status: () => document.querySelector<HTMLElement>("#status")!,
+  version: () => document.querySelector<HTMLElement>("#app-version")!,
+  updateBtn: () => document.querySelector<HTMLButtonElement>("#update-btn")!,
 };
+
+let pendingUpdate: Update | null = null;
+let checkingUpdate = false;
+let confirmingUpdate = false;
+let installingUpdate = false;
+
+async function closePendingUpdate() {
+  if (!pendingUpdate) return;
+  const update = pendingUpdate;
+  pendingUpdate = null;
+  try {
+    await update.close();
+  } catch {
+    // Resource may already be released after a failed install.
+  }
+}
+
+function setUpdateButtonVisible(visible: boolean) {
+  const btn = el.updateBtn();
+  btn.hidden = !visible;
+  btn.disabled = installingUpdate;
+}
+
+async function showCurrentVersion() {
+  try {
+    const version = await getVersion();
+    el.version().textContent = `Version ${version}`;
+  } catch {
+    el.version().textContent = "Version unknown";
+  }
+}
+
+async function refreshUpdateAvailability() {
+  if (checkingUpdate || confirmingUpdate || installingUpdate) return;
+  checkingUpdate = true;
+  try {
+    const update = await check();
+    await closePendingUpdate();
+    if (!update) {
+      setUpdateButtonVisible(false);
+      return;
+    }
+    pendingUpdate = update;
+    setUpdateButtonVisible(true);
+  } catch {
+    await closePendingUpdate();
+    setUpdateButtonVisible(false);
+  } finally {
+    checkingUpdate = false;
+  }
+}
+
+async function installPendingUpdate() {
+  const update = pendingUpdate;
+  if (!update || installingUpdate) return;
+
+  const notes = update.body?.trim() || "Bug fixes and improvements.";
+  confirmingUpdate = true;
+  let accepted = false;
+  try {
+    accepted = await confirm(
+      `Version ${update.version} is available (you have ${update.currentVersion}).\n\n${notes}\n\nInstall the update now?`,
+      {
+        title: "Lang Switcher update",
+        kind: "info",
+        okLabel: "Update",
+        cancelLabel: "Later",
+      },
+    );
+  } finally {
+    confirmingUpdate = false;
+  }
+  if (!accepted) return;
+
+  installingUpdate = true;
+  setUpdateButtonVisible(true);
+  setStatus("Downloading update…");
+
+  try {
+    let downloaded = 0;
+    let total = 0;
+    await update.downloadAndInstall((event) => {
+      if (event.event === "Started") {
+        total = event.data.contentLength ?? 0;
+        setStatus("Downloading update…");
+        return;
+      }
+      if (event.event === "Progress") {
+        downloaded += event.data.chunkLength;
+        if (total > 0) {
+          const pct = Math.min(100, Math.round((downloaded / total) * 100));
+          setStatus(`Downloading update… ${pct}%`);
+        }
+        return;
+      }
+      if (event.event === "Finished") {
+        setStatus("Installing update…");
+      }
+    });
+    pendingUpdate = null;
+    setStatus("Restarting…");
+    await relaunch();
+  } catch (err) {
+    installingUpdate = false;
+    setUpdateButtonVisible(true);
+    setStatus(String(err), true);
+  }
+}
 
 function setStatus(message: string, isError = false) {
   const node = el.status();
@@ -208,5 +323,17 @@ window.addEventListener("DOMContentLoaded", () => {
       void preview();
     }
   });
+  el.updateBtn().addEventListener("click", () => {
+    void installPendingUpdate();
+  });
   void load().catch((err) => setStatus(String(err), true));
+  void showCurrentVersion();
+  void refreshUpdateAvailability();
+  try {
+    void getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+      if (focused) void refreshUpdateAvailability();
+    });
+  } catch {
+    // Window events are only available inside the Tauri webview.
+  }
 });

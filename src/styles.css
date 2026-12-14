@@ -30,10 +30,41 @@ body {
   gap: 16px;
 }
 
+.header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 header h1 {
   margin: 0;
   font-size: 1.55rem;
   letter-spacing: -0.02em;
+}
+
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.app-version {
+  color: #5b6472;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.version-row button {
+  padding: 5px 10px;
+  font-size: 0.85rem;
+}
+
+.version-row button:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .subtitle {

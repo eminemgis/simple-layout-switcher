@@ -16,6 +16,7 @@ Lightweight [Punto Switcher](https://yandex.ru/soft/punto/)-style utility: fix t
 - Configurable hotkeys and EN↔RU layout pair
 - System tray + optional autostart
 - Checks GitHub Releases on startup and offers to install a newer version
+- Settings shows the installed version and an Update button when a newer release is available
 
 ## Default hotkeys / Горячие клавиши
 
@@ -59,11 +60,11 @@ npm run tauri dev
 2. In Notepad or any text field type `ghbdtn`.
 3. Press **Pause** (Windows) → becomes `привет`.
 4. Select text → **Shift+Pause** to convert the selection.
-5. Open Settings from the tray to change hotkeys, layout pair, system-layout switch, and autostart.
+5. Open Settings from the tray to change hotkeys, layout pair, system-layout switch, and autostart. The header shows the installed version and an **Update** button if a newer release is available.
 
 Closing the settings window keeps the app running in the tray.
 
-On startup the app looks up the latest GitHub Release. If a newer signed build exists, it asks whether to update, then installs and restarts.
+On startup the app looks up the latest GitHub Release. If a newer signed build exists, it asks whether to update, then installs and restarts. Settings also shows the installed version and an **Update** button when a newer release is available.
 
 ## Platform notes / Замечания
 
