@@ -31,3 +31,8 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+
+# Tauri updater signing keys
+*.key
+*.key.pub
+.tauri/

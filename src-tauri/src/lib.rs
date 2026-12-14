@@ -70,11 +70,71 @@ fn show_settings_window(app: &tauri::AppHandle) {
     }
 }
 
+#[cfg(desktop)]
+fn spawn_update_check(app: tauri::AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        if let Err(err) = check_for_updates(app).await {
+            eprintln!("lang-switcher: update check failed: {err}");
+        }
+    });
+}
+
+#[cfg(desktop)]
+async fn check_for_updates(
+    app: tauri::AppHandle,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    use tauri_plugin_updater::UpdaterExt;
+
+    let Some(update) = app.updater()?.check().await? else {
+        return Ok(());
+    };
+
+    let notes = update
+        .body
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or("Bug fixes and improvements.");
+    let message = format!(
+        "Version {} is available (you have {}).\n\n{}\n\nInstall the update now?",
+        update.version, update.current_version, notes
+    );
+
+    let accepted = tauri::async_runtime::spawn_blocking({
+        let app = app.clone();
+        move || {
+            app.dialog()
+                .message(message)
+                .title("Lang Switcher update")
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "Update".to_string(),
+                    "Later".to_string(),
+                ))
+                .blocking_show()
+        }
+    })
+    .await
+    .unwrap_or(false);
+
+    if !accepted {
+        return Ok(());
+    }
+
+    update
+        .download_and_install(|_chunk, _total| {}, || {})
+        .await?;
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial = settings::load();
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -139,6 +199,8 @@ pub fn run() {
                 if settings.autostart {
                     let _ = autostart.enable();
                 }
+
+                spawn_update_check(app.handle().clone());
             }
 
             Ok(())

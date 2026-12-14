@@ -35,6 +35,47 @@ pub fn activate(lang: InputLang) {
     }
 }
 
+/// Active input language of the foreground window (best-effort).
+pub fn current_lang() -> Option<InputLang> {
+    current_lang_inner()
+}
+
+#[cfg(windows)]
+fn current_lang_inner() -> Option<InputLang> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetKeyboardLayout;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
+
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() {
+        return None;
+    }
+    let mut pid = 0u32;
+    let tid = unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+    if tid == 0 {
+        return None;
+    }
+    let hkl = unsafe { GetKeyboardLayout(tid) };
+    let lang_id = ((hkl as usize) & 0xFFFF) as u16;
+    // Primary language: 0x09 English, 0x19 Russian
+    match lang_id & 0xFF {
+        0x19 => Some(InputLang::Russian),
+        0x09 => Some(InputLang::English),
+        _ => None,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn current_lang_inner() -> Option<InputLang> {
+    None
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+fn current_lang_inner() -> Option<InputLang> {
+    None
+}
+
 #[cfg(windows)]
 fn activate_inner(lang: InputLang) -> Result<(), String> {
     use windows_sys::Win32::Foundation::HWND;
@@ -58,14 +99,7 @@ fn activate_inner(lang: InputLang) -> Result<(), String> {
 
     let hwnd: HWND = unsafe { GetForegroundWindow() };
     if !hwnd.is_null() {
-        let ok = unsafe {
-            PostMessageW(
-                hwnd,
-                WM_INPUTLANGCHANGEREQUEST,
-                0,
-                hkl as isize,
-            )
-        };
+        let ok = unsafe { PostMessageW(hwnd, WM_INPUTLANGCHANGEREQUEST, 0, hkl as isize) };
         if ok == 0 {
             // Fallback: activate for this process / thread.
             let _ = unsafe { ActivateKeyboardLayout(hkl, KLF_SETFORPROCESS) };
@@ -99,9 +133,7 @@ fn find_loaded_hkl(lang_id: u16) -> Option<windows_sys::Win32::UI::Input::Keyboa
 }
 
 #[cfg(windows)]
-fn load_hkl(
-    lang_id: u16,
-) -> Result<windows_sys::Win32::UI::Input::KeyboardAndMouse::HKL, String> {
+fn load_hkl(lang_id: u16) -> Result<windows_sys::Win32::UI::Input::KeyboardAndMouse::HKL, String> {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{LoadKeyboardLayoutW, KLF_ACTIVATE};
 
     let name: Vec<u16> = format!("{lang_id:08X}")

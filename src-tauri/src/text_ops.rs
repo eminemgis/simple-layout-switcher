@@ -190,8 +190,7 @@ fn restore_clipboard_later(previous: Option<String>) {
 
 /// Copy → convert → paste. Caller must already have settled modifiers.
 fn clipboard_roundtrip(enigo: &mut Enigo, pair: &LayoutPair) -> Result<String, TextOpError> {
-    let mut clipboard =
-        Clipboard::new().map_err(|e| TextOpError::Clipboard(e.to_string()))?;
+    let mut clipboard = Clipboard::new().map_err(|e| TextOpError::Clipboard(e.to_string()))?;
     let previous = clipboard.get_text().ok();
 
     let marker = format!("__ls_{}__", std::process::id());

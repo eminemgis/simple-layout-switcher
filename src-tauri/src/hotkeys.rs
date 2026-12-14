@@ -144,10 +144,7 @@ pub fn handle_shortcut_event<R: Runtime>(
     });
 }
 
-pub fn apply_settings<R: Runtime>(
-    app: &AppHandle<R>,
-    settings: AppSettings,
-) -> Result<(), String> {
+pub fn apply_settings<R: Runtime>(app: &AppHandle<R>, settings: AppSettings) -> Result<(), String> {
     crate::settings::save(&settings)?;
     *app.state::<AppState>().settings.lock() = settings;
     register_from_settings(app)?;

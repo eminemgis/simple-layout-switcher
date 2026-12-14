@@ -15,6 +15,7 @@ Lightweight [Punto Switcher](https://yandex.ru/soft/punto/)-style utility: fix t
 - Optionally switch the **system keyboard layout** after convert
 - Configurable hotkeys and EN↔RU layout pair
 - System tray + optional autostart
+- Checks GitHub Releases on startup and offers to install a newer version
 
 ## Default hotkeys / Горячие клавиши
 
@@ -30,6 +31,8 @@ On MacBooks there is no Pause key, so defaults follow Yandex’s laptop Break fa
 ### Prebuilt (Windows)
 
 Download the latest installer from [Releases](https://github.com/eminemgis/simple-layout-switcher/releases).
+
+Version **0.1.0** does not update itself — install **0.2.0** (or newer) once from Releases. After that, the app checks GitHub on startup and can download and install updates.
 
 macOS builds will appear when available; for now build from source on a Mac.
 
@@ -59,6 +62,8 @@ npm run tauri dev
 5. Open Settings from the tray to change hotkeys, layout pair, system-layout switch, and autostart.
 
 Closing the settings window keeps the app running in the tray.
+
+On startup the app looks up the latest GitHub Release. If a newer signed build exists, it asks whether to update, then installs and restarts.
 
 ## Platform notes / Замечания
 
